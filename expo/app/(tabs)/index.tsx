@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Cover } from "@/components/scooobi/Cover";
@@ -12,9 +12,10 @@ import { PressScale } from "@/components/scooobi/PressScale";
 import { ShelfRow, type ShelfItem } from "@/components/scooobi/ShelfRow";
 import { T } from "@/components/scooobi/T";
 import { impact } from "@/lib/haptics";
-import { readable } from "@/lib/layout";
+import { READABLE_WIDTH, readable } from "@/lib/layout";
 import { useCatalog, type Track } from "@/lib/scooobi/catalog";
-import { compactNumber, pickColor } from "@/lib/scooobi/format";
+import { likedGradient } from "@/lib/scooobi/brand";
+import { compactNumber, formatTime, freshFinds, greeting, pickColor } from "@/lib/scooobi/format";
 import { useScreenPadding } from "@/lib/scooobi/insets";
 import { useMixes, usePicks } from "@/lib/scooobi/mixes";
 import { usePlayer } from "@/lib/scooobi/player";
@@ -68,6 +69,8 @@ export default function HomeScreen() {
   const pad = useScreenPadding(true);
   const { status, error, tracks, artists, albums, stations, videos, shows, chart, popularArtists, publicPlaylists, load } = useCatalog();
   const recent = usePlayer((s) => s.recent);
+  const liked = usePlayer((s) => s.liked.length > 0);
+  const { width } = useWindowDimensions();
   const user = useSession((s) => s.user);
   const unread = useSession((s) => s.unread);
   const mixes = useMixes();
@@ -91,6 +94,23 @@ export default function HomeScreen() {
   const genres = [...new Set(tracks.map((t) => t.genre).filter(Boolean))].sort();
   const picked = mixes[0];
   const month = Date.now() - 30 * 86400000;
+  const year = Date.now() - 365 * 86400000;
+  const last = recentTracks[0];
+  const moreLike = last ? tracks.filter((t) => t.genre === last.genre && t.artistId !== last.artistId).sort((a, b) => b.plays - a.plays).slice(0, 12) : [];
+  const fresh = freshFinds(tracks);
+  const throwbacks = tracks.filter((t) => t.releaseDate && Date.parse(t.releaseDate) < year).sort((a, b) => b.plays - a.plays).slice(0, 12);
+  const discover = artists.filter((a) => !a.isFollowing && !popular.includes(a)).sort((a, b) => b.followers - a.followers).slice(0, 12);
+  const spotlight = [...albums].filter((a) => a.releaseDate).sort((a, b) => Date.parse(b.releaseDate) - Date.parse(a.releaseDate))[0];
+  // The shortcuts under the greeting: what this listener is most likely to want again.
+  const shortcuts: { id: string; title: string; image?: string; color?: string; liked?: boolean; onPress: () => void }[] = [
+    ...(liked ? [{ id: "liked", title: "Liked Songs", liked: true, onPress: () => router.push("/list/liked/all") }] : []),
+    ...recentTracks.slice(0, 2).map((t) => ({ id: `quick-${t.id}`, title: t.title, image: t.cover, color: t.color, onPress: () => play(t, recentTracks) })),
+    ...mixes.slice(0, 2).map((mix) => ({ id: `quick-${mix.id}`, title: mix.name, image: mix.image, color: mix.color, onPress: () => router.push(`/list/mix/${mix.id}`) })),
+    ...(chartTracks.length ? [{ id: "quick-chart", title: "Scooobi 100", image: chartTracks[0].cover, color: chartTracks[0].color, onPress: () => router.push("/list/chart/scooobi-100") }] : []),
+    ...realAlbums.slice(0, 3).map((a) => ({ id: `quick-${a.id}`, title: a.name, image: a.image, color: a.color, onPress: () => router.push(`/list/album/${a.id}`) })),
+  ];
+  const quick = shortcuts.slice(0, Math.min(6, shortcuts.length - (shortcuts.length % 2)));
+  const tile = (Math.min(width, READABLE_WIDTH) - 32 - 8) / 2;
 
   const header = (
     <View>
@@ -169,8 +189,32 @@ export default function HomeScreen() {
             </View>
           ) : undefined}
 
-          {picked ? (
+          {quick.length ? (
             <View className="mt-stack px-inset">
+              <T weight="black" className="mb-item text-[22px] leading-[28px]">{greeting(new Date().getHours())}</T>
+              <View className="flex-row flex-wrap gap-stack">
+                {quick.map((item) => (
+                  <View key={item.id} style={{ width: tile }}>
+                    <PressScale onPress={item.onPress} accessibilityRole="button" accessibilityLabel={item.title}>
+                      <View className="min-h-[56px] flex-row items-center overflow-hidden rounded-[6px] bg-secondary">
+                        {item.liked ? (
+                          <LinearGradient colors={likedGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 56, height: 56, alignItems: "center", justifyContent: "center" }}>
+                            <Icon name="heart.fill" size={22} />
+                          </LinearGradient>
+                        ) : (
+                          <Cover src={item.image} color={item.color} size={56} radius={0} />
+                        )}
+                        <T weight="bold" numberOfLines={2} className="flex-1 px-stack text-[13px] leading-[17px]">{item.title}</T>
+                      </View>
+                    </PressScale>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : undefined}
+
+          {picked ? (
+            <View className="mt-group px-inset">
               <T weight="black" className="mb-item text-[22px] leading-[28px]">Picked for you</T>
               <PressScale onPress={() => router.push(`/list/mix/${picked.id}`)} accessibilityRole="button" accessibilityLabel={`${picked.name}. ${picked.description}`}>
                 <View className="flex-row overflow-hidden rounded-card bg-card">
@@ -215,6 +259,7 @@ export default function HomeScreen() {
             </View>
           ) : undefined}
 
+          <ShelfRow title="Jump back in" items={recentTracks.slice(0, 10).map((t) => trackItem(t, recentTracks, { id: `recent-${t.id}` }))} onShowAll={() => router.push("/list/recent/all")} />
           <ShelfRow
             kicker={user ? "From what you play and like" : "From what you play on this phone"}
             title="Made for you"
@@ -223,38 +268,75 @@ export default function HomeScreen() {
           <ShelfRow
             title="Your top mixes"
             size={176}
-            items={mixes.slice(picked ? 1 : 0).map((mix) => ({ id: mix.id, title: mix.name, sub: mix.sub, image: mix.image, color: mix.color, label: { text: mix.name, color: mix.color }, onPress: () => router.push(`/list/mix/${mix.id}`) }))}
+            items={mixes.slice(picked ? 1 : 0).map((mix) => ({ id: mix.id, title: "", sub: mix.sub, image: mix.image, color: mix.color, label: { text: mix.name, color: mix.color }, onPress: () => router.push(`/list/mix/${mix.id}`) }))}
           />
+
+          {spotlight ? (
+            <View className="mt-group px-inset">
+              <Pressable onPress={() => router.push(`/artist/${spotlight.artistId}`)} accessibilityRole="button" accessibilityLabel={`New release from ${spotlight.artist}`} className="min-h-[48px] flex-row items-center gap-item active:opacity-60">
+                <Cover src={artists.find((a) => a.id === spotlight.artistId)?.image} color={spotlight.color} size={44} round />
+                <View className="flex-1">
+                  <T weight="bold" className="text-[11px] uppercase tracking-[1px] text-muted-foreground">New release from</T>
+                  <T weight="black" numberOfLines={1} className="text-[20px] leading-[26px]">{spotlight.artist}</T>
+                </View>
+              </Pressable>
+              <View className="mt-item">
+                <PressScale onPress={() => router.push(`/list/album/${spotlight.id}`)} accessibilityRole="button" accessibilityLabel={`${spotlight.name}, ${spotlight.kind} by ${spotlight.artist}`}>
+                  <View className="flex-row overflow-hidden rounded-card bg-card">
+                    <Cover src={spotlight.image} color={spotlight.color} size={128} radius={0} />
+                    <View className="flex-1 py-item pl-inset pr-item">
+                      <T weight="bold" numberOfLines={2} className="text-[17px] leading-[22px]">{spotlight.name}</T>
+                      <T numberOfLines={1} className="mt-[2px] text-[13px] text-muted-foreground">{spotlight.kind}{spotlight.releaseDate ? ` · ${spotlight.releaseDate.slice(0, 4)}` : ""}</T>
+                      <View className="flex-1" />
+                      <Pressable
+                        onPress={() => {
+                          impact();
+                          usePlayer.getState().playList(tracks.filter((t) => t.albumId === spotlight.databaseId).map((t) => t.id), false);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Play ${spotlight.name}`}
+                        className="h-[44px] w-[44px] items-center justify-center self-end rounded-full bg-foreground active:opacity-80"
+                      >
+                        <Icon name="play.fill" size={22} color={c.background} />
+                      </Pressable>
+                    </View>
+                  </View>
+                </PressScale>
+              </View>
+            </View>
+          ) : undefined}
+
           <ShelfRow
             kicker="The most-streamed Scooobi releases from the last 7 days"
             title="Scooobi 100"
-            items={chartTracks.map((t, i) => trackItem(t, chartTracks, { id: `chart-${t.id}`, badge: `#${i + 1}` }))}
+            items={chartTracks.map((t, i) => trackItem(t, chartTracks, { id: `chart-${t.id}`, rank: i + 1 }))}
             onShowAll={() => router.push("/list/chart/scooobi-100")}
           />
-          <ShelfRow
-            kicker="Watch the latest from Scooobi artists"
-            title="Music videos"
-            items={videos.slice(0, 10).map((v) => ({ id: `video-${v.id}`, title: v.title, sub: v.artist, image: v.cover, color: v.color, video: { duration: v.duration }, onPress: () => router.push(`/video/${v.id}`) }))}
-            onShowAll={() => router.navigate("/videos")}
-          />
-          <ShelfRow
-            kicker="Non-stop music from Scooobi artists."
-            title="Recommended Stations"
-            items={stations.map((s) => ({ id: s.id, title: s.name, sub: s.description, image: s.image, color: s.color, badge: "Radio", onPress: () => router.push(`/list/station/${s.id}`) }))}
-          />
-          <ShelfRow title="Trending now" kicker="What listeners are playing most" items={trending.map((t) => trackItem(t, trending, { id: `trend-${t.id}`, sub: `${t.artist} · ${compactNumber(t.plays)} plays` }))} />
           <ShelfRow
             kicker="Fresh music from Scooobi artists"
             title="New releases"
             items={newest.slice(0, 12).map((t) => trackItem(t, newest, { id: `new-${t.id}`, badge: Date.parse(t.releaseDate) > month ? "New" : undefined }))}
             onShowAll={() => router.push("/list/new/all")}
           />
+          <ShelfRow title="Trending now" kicker="What listeners are playing most" items={trending.map((t) => trackItem(t, trending, { id: `trend-${t.id}`, sub: `${t.artist} · ${compactNumber(t.plays)} plays` }))} />
           <ShelfRow
             title="Popular artists"
             items={popular.map((a) => ({ id: a.id, title: a.name, sub: a.monthlyListeners ? `${compactNumber(a.monthlyListeners)} monthly listeners` : "Artist", image: a.image, color: a.color, round: true, verified: a.verified, onPress: () => router.push(`/artist/${a.id}`) }))}
           />
-          <ShelfRow kicker="Albums listeners are streaming" title="Popular Albums" items={realAlbums.map((a) => ({ id: a.id, title: a.name, sub: `${a.kind} · ${a.artist}`, image: a.image, color: a.color, onPress: () => router.push(`/list/album/${a.id}`) }))} />
+          {last ? <ShelfRow kicker="Because you listened to" title={`More like ${last.artist}`} items={moreLike.map((t) => trackItem(t, moreLike, { id: `like-${t.id}` }))} /> : undefined}
+          <ShelfRow kicker="Albums listeners are streaming" title="Popular albums" items={realAlbums.map((a) => ({ id: a.id, title: a.name, sub: `${a.kind} · ${a.artist}`, image: a.image, color: a.color, onPress: () => router.push(`/list/album/${a.id}`) }))} />
           <ShelfRow title="Singles and EPs" items={singles.map((a) => ({ id: a.id, title: a.name, sub: `Single · ${a.artist}`, image: a.image, color: a.color, onPress: () => router.push(`/list/album/${a.id}`) }))} />
+          <ShelfRow
+            kicker="Non-stop music from Scooobi artists"
+            title="Radio stations"
+            items={stations.map((s) => ({ id: s.id, title: s.name, sub: s.description, image: s.image, color: s.color, label: { text: "Radio", color: s.color }, onPress: () => router.push(`/list/station/${s.id}`) }))}
+          />
+          <ShelfRow kicker="New songs waiting to be heard" title="Fresh finds" items={fresh.map((t) => trackItem(t, fresh, { id: `fresh-${t.id}` }))} />
+          <ShelfRow kicker="Songs worth another listen" title="Throwbacks" items={throwbacks.map((t) => trackItem(t, throwbacks, { id: `throw-${t.id}`, sub: `${t.artist} · ${t.releaseDate.slice(0, 4)}` }))} />
+          <ShelfRow
+            title="Artists to discover"
+            items={discover.map((a) => ({ id: `discover-${a.id}`, title: a.name, sub: "Artist", image: a.image, color: a.color, round: true, verified: a.verified, onPress: () => router.push(`/artist/${a.id}`) }))}
+          />
 
           {genres.length ? (
             <View className="mt-group px-inset">
@@ -285,15 +367,20 @@ export default function HomeScreen() {
           <ShelfRow
             kicker="Shows from Scooobi creators"
             title="Podcasts"
-            items={shows.slice(0, 10).map((show) => ({ id: show.id, title: show.title, sub: show.creator, image: show.image, color: show.color, badge: "Podcast", onPress: () => router.push(`/podcast/${show.id}`) }))}
+            items={shows.slice(0, 10).map((show) => ({ id: show.id, title: show.title, sub: `Podcast · ${show.creator}`, image: show.image, color: show.color, onPress: () => router.push(`/podcast/${show.id}`) }))}
             onShowAll={() => router.navigate("/podcasts")}
           />
           <ShelfRow
             kicker="Made by Scooobi listeners"
-            title="Public playlists"
+            title="Community playlists"
             items={publicPlaylists.map((p) => ({ id: p.id, title: p.name, sub: p.owner ? `By ${p.owner}` : "Playlist", image: p.image ?? byId.get(p.trackIds[0])?.cover, color: p.color, onPress: () => router.push(`/list/playlist/${p.id}`) }))}
           />
-          <ShelfRow title="Recently played" items={recentTracks.slice(0, 10).map((t) => trackItem(t, recentTracks, { id: `recent-${t.id}` }))} onShowAll={() => router.push("/list/recent/all")} />
+          <ShelfRow
+            kicker="Watch the latest from Scooobi artists"
+            title="Music videos"
+            items={videos.slice(0, 10).map((v) => ({ id: `video-${v.id}`, title: v.title, sub: `${v.artist} · ${formatTime(v.duration)}`, image: v.cover, color: v.color, video: true, onPress: () => router.push(`/video/${v.id}`) }))}
+            onShowAll={() => router.navigate("/videos")}
+          />
         </ScrollView>
       )}
     </View>

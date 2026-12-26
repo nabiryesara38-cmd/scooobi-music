@@ -140,3 +140,38 @@ export const SPLASH_MIN_MS = 3000;
 export function splashRemaining(startedAt: number, now: number): number {
   return Math.max(0, SPLASH_MIN_MS - (now - startedAt));
 }
+
+/** The lyric line being sung at `position` seconds, or -1 before the first timed line or when no line is timed. */
+export function lyricIndexAt(lyrics: { t: number | null }[], position: number): number {
+  let found = -1;
+  lyrics.forEach((line, index) => {
+    if (line.t != null && position >= line.t) found = index;
+  });
+  return found;
+}
+
+/** The most lines of lyrics one share card holds. */
+export const SHARE_LINES_MAX = 5;
+
+/** Picks or drops a lyric line for sharing; the card holds at most `SHARE_LINES_MAX`, kept in song order. */
+export function toggleShareLine(picked: number[], index: number): number[] {
+  if (picked.includes(index)) return picked.filter((i) => i !== index);
+  if (picked.length >= SHARE_LINES_MAX) return picked;
+  return [...picked, index].sort((a, b) => a - b);
+}
+
+/** "Good morning", "Good afternoon" or "Good evening" for the hour of the day. */
+export function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return "Good morning";
+  if (hour >= 12 && hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
+/** New songs few people have heard yet: the newest `window` releases, least played first. */
+export function freshFinds<T extends { releaseDate: string; plays: number }>(tracks: T[], limit = 12, window = 30): T[] {
+  return [...tracks]
+    .sort((a, b) => Date.parse(b.releaseDate || "1970") - Date.parse(a.releaseDate || "1970"))
+    .slice(0, window)
+    .sort((a, b) => a.plays - b.plays)
+    .slice(0, limit);
+}

@@ -56,6 +56,8 @@ function ensurePlayer(): Player | null {
   player = audio.createAudioPlayer(null, { updateInterval: 500 });
   player.addListener("playbackStatusUpdate", (status) => {
     const state = usePlayer.getState();
+    // While the song's video is showing, the video reports progress and the end of the song.
+    if (state.video) return;
     if (status.didJustFinish) {
       if (state.sleepAfterTrack) state.set({ playing: false, sleepAfterTrack: false, position: 0 });
       else if (state.repeat) {
@@ -80,6 +82,11 @@ function sync(state: ReturnType<typeof usePlayer.getState>, previous?: ReturnTyp
     if (state.playing && state.current && useCatalog.getState().status === "ready") state.set({ playing: false });
     return;
   }
+  if (state.video) {
+    // The video carries the sound; the audio waits where it is.
+    player?.pause();
+    return;
+  }
   const p = ensurePlayer();
   if (!p || !track?.src) return;
   if (key !== loadedKey) {
@@ -95,11 +102,14 @@ function sync(state: ReturnType<typeof usePlayer.getState>, previous?: ReturnTyp
     } catch {
       // Lock-screen controls are an extra; playback goes on without them.
     }
+    // Coming back from the video, the song carries on from where the video was.
+    if (state.position > 1) void p.seekTo(state.position);
     p.play();
     return;
   }
+  if (previous?.video) void p.seekTo(state.position);
   if (state.seekRequest && state.seekRequest.n !== previous?.seekRequest?.n) void p.seekTo(state.seekRequest.to);
-  if (state.playing !== previous?.playing || state.current !== previous?.current) {
+  if (state.playing !== previous?.playing || state.current !== previous?.current || previous?.video) {
     if (state.playing) p.play();
     else p.pause();
   }

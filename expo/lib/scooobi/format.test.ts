@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { canWatchVideos, splashRemaining, formatPrice, isPremium, sleepDue, formatTime, isOldEnough, parseBirthDate, pickNext, recommend, songIdOf, trackIdOf } from "./format";
+import { freshFinds, greeting, lyricIndexAt, toggleShareLine, canWatchVideos, splashRemaining, formatPrice, isPremium, sleepDue, formatTime, isOldEnough, parseBirthDate, pickNext, recommend, songIdOf, trackIdOf } from "./format";
 
 test("time reads as minutes and padded seconds", () => {
   expect(formatTime(134)).toBe("2:14");
@@ -96,4 +96,34 @@ test("the launch screen stays for at least three seconds", () => {
   expect(splashRemaining(1000, 2200)).toBe(1800);
   expect(splashRemaining(1000, 4000)).toBe(0);
   expect(splashRemaining(1000, 9000)).toBe(0);
+});
+
+test("the lyric line follows the song's position", () => {
+  const lyrics = [{ t: 2 }, { t: 6 }, { t: null }, { t: 11 }];
+  expect(lyricIndexAt(lyrics, 0)).toBe(-1);
+  expect(lyricIndexAt(lyrics, 6)).toBe(1);
+  expect(lyricIndexAt(lyrics, 30)).toBe(3);
+  expect(lyricIndexAt([{ t: null }], 30)).toBe(-1);
+});
+
+test("a lyrics share card holds at most five lines, in song order", () => {
+  expect(toggleShareLine([4], 1)).toEqual([1, 4]);
+  expect(toggleShareLine([1, 4], 4)).toEqual([1]);
+  expect(toggleShareLine([0, 1, 2, 3, 4], 9)).toEqual([0, 1, 2, 3, 4]);
+});
+
+test("the home greeting follows the time of day", () => {
+  expect(greeting(8)).toBe("Good morning");
+  expect(greeting(14)).toBe("Good afternoon");
+  expect(greeting(22)).toBe("Good evening");
+  expect(greeting(2)).toBe("Good evening");
+});
+
+test("fresh finds are new songs, least played first", () => {
+  const tracks = [
+    { id: "old", releaseDate: "2020-01-01", plays: 0 },
+    { id: "hit", releaseDate: "2026-12-01", plays: 900 },
+    { id: "quiet", releaseDate: "2026-11-01", plays: 3 },
+  ];
+  expect(freshFinds(tracks, 2, 2).map((t) => t.id)).toEqual(["quiet", "hit"]);
 });

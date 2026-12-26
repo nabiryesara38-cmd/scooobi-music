@@ -153,3 +153,6 @@ export const useCatalog = create<CatalogState>((set, get) => ({
 export const findTrack = (s: Pick<CatalogState, "tracks" | "episodes">, id: string | null | undefined) =>
   id ? s.tracks.find((t) => t.id === id) ?? s.episodes.find((t) => t.id === id) : undefined;
 export const trackById = (id: string) => findTrack(useCatalog.getState(), id);
+/** The music video of a song, when it has one. */
+export const videoOf = (s: Pick<CatalogState, "videos">, track: Pick<Track, "songId"> | undefined) =>
+  track?.songId ? s.videos.find((v) => v.id === track.songId) : undefined;

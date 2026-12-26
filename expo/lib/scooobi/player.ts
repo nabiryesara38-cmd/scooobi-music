@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { sendSongSignal } from "./api";
-import { trackById, useCatalog } from "./catalog";
+import { trackById, useCatalog, videoOf } from "./catalog";
 import { pickNext, songIdOf } from "./format";
 
 type PlayerState = {
@@ -25,6 +25,10 @@ type PlayerState = {
   menuTrack: string | null;
   /** The song whose share sheet is open, and the song being added to a playlist. */
   shareTrack: string | null;
+  /** Lyric lines picked for a lyrics share card; empty shares the song itself. */
+  shareLines: string[];
+  /** The song's video is on screen: it follows `playing`, `position` and seeks, and the audio stays silent. */
+  video: boolean;
   addTrack: string | null;
   sleepOpen: boolean;
   /** When the sleep timer stops the music (ms), or after the song that is playing. */
@@ -54,13 +58,13 @@ export const usePlayer = create<PlayerState>()(
   persist(
     (set, get) => ({
       current: "", playing: false, queue: [], sequence: [], sequenceIndex: -1, shuffle: false, repeat: false,
-      liked: [], recent: [], position: 0, duration: 0, seekRequest: null, menuTrack: null, shareTrack: null, addTrack: null, sleepOpen: false, sleepAt: null, sleepAfterTrack: false,
+      liked: [], recent: [], position: 0, duration: 0, seekRequest: null, menuTrack: null, shareTrack: null, shareLines: [], video: false, addTrack: null, sleepOpen: false, sleepAt: null, sleepAfterTrack: false,
       play: (id, list) => {
         const track = trackById(id);
         if (!track) return;
         const sequence = list?.length ? list : get().sequence.includes(id) ? get().sequence : [];
         set((s) => ({
-          current: id, playing: true, sequence, sequenceIndex: sequence.indexOf(id),
+          current: id, playing: true, video: s.video && Boolean(videoOf(useCatalog.getState(), track)), sequence, sequenceIndex: sequence.indexOf(id),
           position: s.current === id ? s.position : 0, duration: track.duration,
           recent: [id, ...s.recent.filter((x) => x !== id)].slice(0, 20),
         }));

@@ -22,7 +22,7 @@ import { readable } from "@/lib/layout";
 import { ApiError, followArtist } from "@/lib/scooobi/api";
 import { SITE_URL } from "@/lib/scooobi/brand";
 import { useCatalog } from "@/lib/scooobi/catalog";
-import { compactNumber } from "@/lib/scooobi/format";
+import { compactNumber, formatTime } from "@/lib/scooobi/format";
 import { useScreenPadding } from "@/lib/scooobi/insets";
 import { usePlayer } from "@/lib/scooobi/player";
 import { useSession } from "@/lib/scooobi/session";
@@ -237,11 +237,11 @@ export default function ArtistScreen() {
               ) : undefined}
               <ShelfRow
                 title="Releases"
-                items={albums.map((a) => ({ id: a.id, title: a.name, sub: `${a.kind}${a.releaseDate ? ` · ${a.releaseDate.slice(0, 4)}` : ""}`, image: a.image, color: a.color, badge: a.id === latest?.id ? "Latest" : undefined, onPress: () => router.push(`/list/album/${a.id}`) }))}
+                items={albums.map((a) => ({ id: a.id, title: a.name, sub: `${a.kind}${a.releaseDate ? ` · ${a.releaseDate.slice(0, 4)}` : ""}`, image: a.image, color: a.color, badge: a.id === latest?.id ? "Latest release" : undefined, onPress: () => router.push(`/list/album/${a.id}`) }))}
               />
               <ShelfRow
                 title="Music videos"
-                items={videos.map((v) => ({ id: v.id, title: v.title, sub: "Music video", image: v.cover, color: v.color, video: { duration: v.duration }, onPress: () => router.push(`/video/${v.id}`) }))}
+                items={videos.map((v) => ({ id: v.id, title: v.title, sub: `Music video · ${formatTime(v.duration)}`, image: v.cover, color: v.color, video: true, onPress: () => router.push(`/video/${v.id}`) }))}
               />
               {station ? (
                 <View className="mt-group px-inset">
