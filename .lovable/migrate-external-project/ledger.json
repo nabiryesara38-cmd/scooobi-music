@@ -1,0 +1,8 @@
+[
+  {"capability": "code", "source": "github.com/musicscooobi-ui/scooobi-music (expo/)", "outcome": "migrate", "status": "verified", "next_action": "none"},
+  {"capability": "schema, records, auth identities, authorization", "source": "none in repo; all data and sign-in live on api.scooobi.com", "outcome": "preserve external backend", "status": "preserved", "next_action": "none"},
+  {"capability": "external providers", "source": "Scooobi backend https://api.scooobi.com/api/", "outcome": "preserve", "status": "preserved; live calls only verifiable on a phone (browser view is blocked by the backend and uses the saved snapshot)", "next_action": "check sign-in and playback on a phone"},
+  {"capability": "secrets", "source": "none required", "outcome": "n/a", "status": "verified", "next_action": "none"},
+  {"capability": "app identifiers (slug, scheme, bundle id, Android package)", "source": "expo/app.json", "outcome": "replaced with this project's identifiers", "status": "done", "next_action": "tell owner if the original store identifiers must be kept"},
+  {"capability": "verification", "source": "Quick view, type check, lint, bun test", "outcome": "pass", "status": "verified in Quick view only", "next_action": "phone install check"}
+]

@@ -1,15 +1,19 @@
 {
   "expo": {
-    "name": "Untitled",
+    "name": "Scooobi",
     "slug": "p4090db9fb21d40cbaf5763308fa01264",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "scheme": "p4090db9fb21d40cbaf5763308fa01264",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "ios": {
-      "supportsTablet": false,
+      "supportsTablet": true,
       "requireFullScreen": true,
       "bundleIdentifier": "app.p4090db9fb21d40cbaf5763308fa01264"
     },
@@ -19,15 +23,40 @@
     },
     "plugins": [
       "./plugins/lovable-android-min-sdk",
+      "./plugins/scooobi-notification-icon",
       "expo-router",
       "expo-asset",
       "expo-status-bar",
       "expo-web-browser",
       "expo-image",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
+      ],
+      "expo-video",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
+      ]
     ],
     "android": {
-      "package": "app.p4090db9fb21d40cbaf5763308fa01264"
-    }
+      "package": "app.p4090db9fb21d40cbaf5763308fa01264",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#000000"
+      }
+    },
+    "backgroundColor": "#000000"
   }
 }
