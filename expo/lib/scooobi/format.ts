@@ -141,23 +141,60 @@ export function splashRemaining(startedAt: number, now: number): number {
   return Math.max(0, SPLASH_MIN_MS - (now - startedAt));
 }
 
-/** The lyric line being sung at `position` seconds, or -1 before the first timed line or when no line is timed. */
-export function lyricIndexAt(lyrics: { t: number | null }[], position: number): number {
+/** The lyric line being sung at `position` seconds: the last timed line that has started, or -1 before the first one or when no line is timed. */
+export function lyricIndexAt(lines: { t: number | null }[], position: number): number {
   let found = -1;
-  lyrics.forEach((line, index) => {
-    if (line.t != null && position >= line.t) found = index;
-  });
+  for (let i = 0; i < lines.length; i++) {
+    const t = lines[i].t;
+    if (t != null && position >= t) found = i;
+  }
   return found;
 }
 
-/** The most lines of lyrics one share card holds. */
-export const SHARE_LINES_MAX = 5;
+/** The page on the site a shared song or episode opens: its album, its show, or else its artist. */
+export function shareLink(site: string, track: { albumId: string | null; artistId: string; showId?: string }): string {
+  if (track.showId) return `${site}/podcasts/${track.showId}`;
+  if (track.albumId) return `${site}/album/b-${track.albumId}`;
+  return track.artistId ? `${site}/artist/${track.artistId}` : site;
+}
 
-/** Picks or drops a lyric line for sharing; the card holds at most `SHARE_LINES_MAX`, kept in song order. */
-export function toggleShareLine(picked: number[], index: number): number[] {
-  if (picked.includes(index)) return picked.filter((i) => i !== index);
-  if (picked.length >= SHARE_LINES_MAX) return picked;
-  return [...picked, index].sort((a, b) => a - b);
+/** The lines a lyrics share card shows: `count` lines starting at the one being sung, or the song's last `count` when fewer remain. */
+export function shareLyricLines<L extends { t: number | null }>(lines: L[], position: number, count = 4): L[] {
+  const start = Math.max(0, Math.min(lyricIndexAt(lines, position), lines.length - count));
+  return lines.slice(start, start + count);
+}
+
+/** A song's credits by person: each name once with all their roles, the main artist first even when the credits leave them out. */
+export function mergeCredits(artist: string, credits: { name: string; role: string }[]): { name: string; roles: string[] }[] {
+  const people = new Map<string, { name: string; roles: string[] }>();
+  const add = (name: string, role: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    const person = people.get(key) ?? { name: clean, roles: [] };
+    const label = role.trim();
+    if (label && !person.roles.some((r) => r.toLowerCase() === label.toLowerCase())) person.roles.push(label);
+    people.set(key, person);
+  };
+  add(artist, "Main artist");
+  credits.forEach((credit) => add(credit.name, credit.role));
+  return [...people.values()];
+}
+
+/** What the sleep timer shows while it is set: "End of song", or the minutes left rounded up. Null when it is off. */
+export function sleepLabel(timer: { sleepAt: number | null; sleepAfterTrack: boolean }, now = Date.now()): string | null {
+  if (timer.sleepAfterTrack) return "End of song";
+  if (timer.sleepAt == null) return null;
+  return `${Math.max(1, Math.ceil((timer.sleepAt - now) / 60000))} min left`;
+}
+
+/**
+ * What is lined up after the current song: the listener's own queue first, then the rest of the list being played.
+ * With shuffle on the rest has no order, so it is every other song of that list.
+ */
+export function upcoming(s: { current: string; queue: string[]; sequence: string[]; sequenceIndex: number; shuffle: boolean }): { queued: string[]; rest: string[] } {
+  const list = s.shuffle ? s.sequence.filter((id) => id !== s.current) : s.sequenceIndex < 0 ? [] : s.sequence.slice(s.sequenceIndex + 1);
+  return { queued: s.queue, rest: list.filter((id) => !s.queue.includes(id)) };
 }
 
 /** "Good morning", "Good afternoon" or "Good evening" for the hour of the day. */

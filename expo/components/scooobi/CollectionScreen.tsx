@@ -1,7 +1,8 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Image } from "expo-image";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,12 +15,12 @@ import { useScreenPadding } from "@/lib/scooobi/insets";
 import { usePlayer } from "@/lib/scooobi/player";
 import { useThemeColors } from "@/lib/theme";
 
-import { Cover } from "./Cover";
 import { Icon } from "./Icon";
 import { T } from "./T";
 import { TrackRow } from "./TrackRow";
 
-const COVER = 232;
+/** The artwork never grows taller than this on a wide screen. */
+const HERO_MAX = 440;
 
 type Props = {
   title: string;
@@ -39,8 +40,9 @@ type Props = {
 };
 
 /**
- * An album, playlist, station, chart or artist: the artwork leads, shrinks away as the list scrolls,
- * and the title settles into the bar at the top. Play and shuffle start the whole list.
+ * An album, playlist, station, chart or mix: the artwork fills the top of the screen edge to edge, as on an
+ * artist's page, slides away under the list as it scrolls, and the title settles into the bar at the top.
+ * Play and shuffle start the whole list.
  */
 export function CollectionScreen({ title, kind, detail, color, image, round, liked, tracks, ranked, loading, empty, action, footer }: Props) {
   const c = useThemeColors();
@@ -53,11 +55,13 @@ export function CollectionScreen({ title, kind, detail, color, image, round, lik
   const onScroll = useAnimatedScrollHandler((event) => {
     scroll.value = event.contentOffset.y;
   });
-  const coverStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(scroll.value, [0, COVER], [1, 0], "clamp"),
-    transform: [{ scale: interpolate(scroll.value, [-160, 0, COVER], [1.35, 1, 0.62], "clamp") }, { translateY: interpolate(scroll.value, [0, COVER], [0, 40], "clamp") }],
+  const { width } = useWindowDimensions();
+  const hero = Math.min(width, HERO_MAX);
+  const heroStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(scroll.value, [-200, 0], [1.5, 1], "clamp") }, { translateY: interpolate(scroll.value, [0, hero], [0, hero * 0.35], "clamp") }],
+    opacity: interpolate(scroll.value, [0, hero - 80], [1, 0.25], "clamp"),
   }));
-  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scroll.value, [COVER - 40, COVER + 40], [0, 1], "clamp") }));
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scroll.value, [hero - 140, hero - 70], [0, 1], "clamp") }));
   const total = tracks.reduce((sum, t) => sum + t.duration, 0);
   const start = () => {
     impact();
@@ -68,30 +72,36 @@ export function CollectionScreen({ title, kind, detail, color, image, round, lik
 
   return (
     <View className="flex-1 bg-background">
+      <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0, top: 0, height: hero, backgroundColor: color, alignItems: "center", justifyContent: "center" }, heroStyle]}>
+        {liked ? (
+          <LinearGradient colors={likedGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="heart.fill" size={120} />
+          </LinearGradient>
+        ) : image ? (
+          <Image source={{ uri: image }} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={200} />
+        ) : (
+          <Icon name="music.note" size={96} color={c.mutedForeground} />
+        )}
+      </Animated.View>
       <Animated.FlatList
         data={tracks}
         keyExtractor={(track) => track.id}
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ ...readable, paddingBottom: pad.bottom }}
+        contentContainerStyle={{ paddingBottom: pad.bottom }}
         ListHeaderComponent={
           <View>
-            <LinearGradient colors={[color, c.background]} style={{ position: "absolute", left: 0, right: 0, top: -400, height: 400 + insets.top + COVER + 150, opacity: 0.85 }} />
-            <View className="items-center" style={{ paddingTop: insets.top + 52 }}>
-              <Animated.View style={coverStyle}>
-                {liked ? (
-                  <LinearGradient colors={likedGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: COVER, height: COVER, borderRadius: 8, alignItems: "center", justifyContent: "center" }}>
-                    <Icon name="heart.fill" size={96} />
-                  </LinearGradient>
-                ) : (
-                  <Cover src={image} color={color} size={COVER} round={round} radius={8} />
-                )}
-              </Animated.View>
+            <View style={{ height: hero, justifyContent: "flex-end" }}>
+              <LinearGradient colors={["transparent", "rgba(0,0,0,0.55)", c.background]} locations={[0, 0.6, 1]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: hero * 0.6 }} />
+              <View style={readable} className="px-inset pb-stack">
+                <T weight="black" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} className="text-[36px] leading-[42px]">{title}</T>
+              </View>
             </View>
-            <View className="px-inset pt-margin">
-              <T weight="black" className="text-[28px] leading-[34px]">{title}</T>
-              <T className="mt-inline text-[13px] text-muted-foreground">{kind}</T>
+            <View className="bg-background">
+            <View style={readable} className="px-inset">
+
+              <T className="text-[13px] text-muted-foreground">{kind}</T>
               {detail ? <T className="mt-stack text-[14px] leading-[20px] text-muted-foreground">{detail}</T> : undefined}
               {tracks.length ? (
                 <T className="mt-stack text-[13px] text-muted-foreground">
@@ -125,11 +135,12 @@ export function CollectionScreen({ title, kind, detail, color, image, round, lik
                 </Pressable>
               </View>
             </View>
+            </View>
           </View>
         }
         ListEmptyComponent={
           loading ? (
-            <View className="gap-item px-inset pt-stack">
+            <View style={readable} className="gap-item bg-background px-inset pt-stack">
               {[0, 1, 2, 3].map((i) => (
                 <View key={i} className="flex-row items-center gap-item">
                   <View className="h-[48px] w-[48px] rounded-[4px] bg-muted" />
@@ -141,19 +152,25 @@ export function CollectionScreen({ title, kind, detail, color, image, round, lik
               ))}
             </View>
           ) : (
-            <T className="px-inset pt-inset text-muted-foreground">{empty}</T>
+            <View className="bg-background">
+              <T style={readable} className="px-inset pt-inset text-muted-foreground">{empty}</T>
+            </View>
           )
         }
-        ListFooterComponent={footer ? <View>{footer}</View> : undefined}
+        ListFooterComponent={footer ? <View className="bg-background"><View style={readable}>{footer}</View></View> : undefined}
         renderItem={({ item, index }) => (
-          <TrackRow track={item} rank={ranked ? index + 1 : undefined} onPress={() => usePlayer.getState().play(item.id, ids)} />
+          <View className="bg-background">
+            <View style={readable}>
+              <TrackRow track={item} rank={ranked ? index + 1 : undefined} onPress={() => usePlayer.getState().play(item.id, ids)} />
+            </View>
+          </View>
         )}
       />
       <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: 0, paddingTop: insets.top }}>
         <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, backgroundColor: c.card }, barStyle]} />
-        <View className="min-h-[48px] flex-row items-center">
-          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="min-h-[48px] min-w-[52px] items-center justify-center active:opacity-60">
-            <Icon name="chevron.left" size={26} />
+        <View className="min-h-[52px] flex-row items-center px-stack">
+          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="h-[44px] w-[44px] items-center justify-center rounded-full bg-background/50 active:opacity-60">
+            <Icon name="chevron.left" size={24} />
           </Pressable>
           <Animated.View style={[{ flex: 1 }, barStyle]}>
             <T weight="bold" numberOfLines={1} className="pr-[52px] text-center text-[16px]">{title}</T>

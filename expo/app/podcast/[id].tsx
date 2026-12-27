@@ -1,9 +1,9 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import { FlatList, Pressable, View } from "react-native";
+import { Image } from "expo-image";
+import { FlatList, Pressable, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Cover } from "@/components/scooobi/Cover";
 import { Empty } from "@/components/scooobi/Empty";
 import { Icon } from "@/components/scooobi/Icon";
 import { T } from "@/components/scooobi/T";
@@ -39,9 +39,11 @@ export default function PodcastScreen() {
     tick();
     void useSession.getState().keep(list, key, on).then((failure) => toast.show({ message: failure ?? done }));
   };
+  const { width } = useWindowDimensions();
+  const hero = Math.min(width, 440);
   const back = (
-    <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="min-h-[48px] min-w-[52px] items-center justify-center self-start active:opacity-60" style={{ marginTop: insets.top }}>
-      <Icon name="chevron.left" size={26} />
+    <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" className="ml-stack h-[44px] w-[44px] items-center justify-center rounded-full bg-background/50 active:opacity-60" style={{ marginTop: insets.top + 4 }}>
+      <Icon name="chevron.left" size={24} />
     </Pressable>
   );
   if (!show) {
@@ -58,19 +60,19 @@ export default function PodcastScreen() {
         data={episodes}
         keyExtractor={(episode) => episode.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ ...readable, paddingBottom: pad.bottom }}
+        contentContainerStyle={{ paddingBottom: pad.bottom }}
         ListHeaderComponent={
           <View>
-            <LinearGradient colors={[show.color, c.background]} style={{ position: "absolute", left: 0, right: 0, top: -400, height: 760, opacity: 0.85 }} />
-            {back}
-            <View className="flex-row items-center gap-inset px-inset">
-              <Cover src={show.image} color={show.color} size={132} radius={10} />
-              <View className="flex-1">
-                <T weight="black" numberOfLines={3} className="text-[24px] leading-[29px]">{show.title}</T>
-                <T numberOfLines={1} className="mt-inline text-muted-foreground">{show.creator}</T>
-                <T numberOfLines={1} className="mt-inline text-[13px] text-muted-foreground">{show.category || "Podcast"} · {episodes.length} {episodes.length === 1 ? "episode" : "episodes"}</T>
+            <View style={{ height: hero, backgroundColor: show.color, justifyContent: "flex-end" }}>
+              {show.image ? <Image source={{ uri: show.image }} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} contentFit="cover" transition={200} /> : undefined}
+              <LinearGradient colors={["transparent", "rgba(0,0,0,0.55)", c.background]} locations={[0, 0.6, 1]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: hero * 0.6 }} />
+              <View style={readable} className="px-inset pb-stack">
+                <T weight="black" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6} className="text-[36px] leading-[42px]">{show.title}</T>
               </View>
             </View>
+            <View style={readable}>
+            <T numberOfLines={1} className="px-inset text-muted-foreground">{show.creator}</T>
+            <T numberOfLines={1} className="mt-inline px-inset text-[13px] text-muted-foreground">{show.category || "Podcast"} · {episodes.length} {episodes.length === 1 ? "episode" : "episodes"}</T>
             <View className="mt-inset flex-row items-center gap-stack px-inset">
               <Pressable
                 onPress={() => keep("followedShows", show.id, !following, following ? "Unfollowed" : `Following ${show.title}`)}
@@ -98,15 +100,16 @@ export default function PodcastScreen() {
             </View>
             {show.description ? <T className="px-inset pt-inset leading-[21px] text-muted-foreground">{show.description}</T> : undefined}
             <T weight="black" className="px-inset pb-stack pt-group text-[20px]">All episodes</T>
+            </View>
           </View>
         }
-        ListEmptyComponent={<T className="px-inset text-muted-foreground">This show has no episodes yet.</T>}
+        ListEmptyComponent={<T style={readable} className="px-inset text-muted-foreground">This show has no episodes yet.</T>}
         renderItem={({ item }) => {
           const episodeId = item.id.slice(2);
           const isSaved = saved.includes(episodeId);
           const active = current === item.id;
           return (
-            <View className="flex-row items-center border-b-hairline border-border">
+            <View style={readable} className="flex-row items-center border-b-hairline border-border">
               <Pressable onPress={() => usePlayer.getState().play(item.id, ids)} accessibilityRole="button" accessibilityLabel={`Play ${item.title}`} className="min-h-[72px] flex-1 justify-center py-item pl-inset active:opacity-60">
                 <T weight="bold" numberOfLines={2} className={active ? "text-[16px] text-primary" : "text-[16px]"}>{item.title}</T>
                 <T className="mt-inline text-[13px] text-muted-foreground">
@@ -125,6 +128,7 @@ export default function PodcastScreen() {
           );
         }}
       />
+      <View pointerEvents="box-none" style={{ position: "absolute", left: 0, top: 0 }}>{back}</View>
     </View>
   );
 }

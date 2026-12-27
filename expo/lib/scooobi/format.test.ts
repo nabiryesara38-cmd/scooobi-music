@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { freshFinds, greeting, lyricIndexAt, toggleShareLine, canWatchVideos, splashRemaining, formatPrice, isPremium, sleepDue, formatTime, isOldEnough, parseBirthDate, pickNext, recommend, songIdOf, trackIdOf } from "./format";
+import { freshFinds, greeting, mergeCredits, sleepLabel, upcoming, shareLink, shareLyricLines, lyricIndexAt, canWatchVideos, splashRemaining, formatPrice, isPremium, sleepDue, formatTime, isOldEnough, parseBirthDate, pickNext, recommend, songIdOf, trackIdOf } from "./format";
 
 test("time reads as minutes and padded seconds", () => {
   expect(formatTime(134)).toBe("2:14");
@@ -98,20 +98,6 @@ test("the launch screen stays for at least three seconds", () => {
   expect(splashRemaining(1000, 9000)).toBe(0);
 });
 
-test("the lyric line follows the song's position", () => {
-  const lyrics = [{ t: 2 }, { t: 6 }, { t: null }, { t: 11 }];
-  expect(lyricIndexAt(lyrics, 0)).toBe(-1);
-  expect(lyricIndexAt(lyrics, 6)).toBe(1);
-  expect(lyricIndexAt(lyrics, 30)).toBe(3);
-  expect(lyricIndexAt([{ t: null }], 30)).toBe(-1);
-});
-
-test("a lyrics share card holds at most five lines, in song order", () => {
-  expect(toggleShareLine([4], 1)).toEqual([1, 4]);
-  expect(toggleShareLine([1, 4], 4)).toEqual([1]);
-  expect(toggleShareLine([0, 1, 2, 3, 4], 9)).toEqual([0, 1, 2, 3, 4]);
-});
-
 test("the home greeting follows the time of day", () => {
   expect(greeting(8)).toBe("Good morning");
   expect(greeting(14)).toBe("Good afternoon");
@@ -126,4 +112,63 @@ test("fresh finds are new songs, least played first", () => {
     { id: "quiet", releaseDate: "2026-11-01", plays: 3 },
   ];
   expect(freshFinds(tracks, 2, 2).map((t) => t.id)).toEqual(["quiet", "hit"]);
+});
+
+test("the sung lyric line is the last timed line that has started", () => {
+  const lines = [{ t: 0 }, { t: 1.84 }, { t: null }, { t: 3.42 }];
+  expect(lyricIndexAt(lines, 0)).toBe(0);
+  expect(lyricIndexAt(lines, 2)).toBe(1);
+  expect(lyricIndexAt(lines, 3.42)).toBe(3);
+  expect(lyricIndexAt(lines, 500)).toBe(3);
+});
+
+test("no lyric line is marked before the first one starts or when none is timed", () => {
+  expect(lyricIndexAt([{ t: 5 }, { t: 9 }], 2)).toBe(-1);
+  expect(lyricIndexAt([{ t: null }, { t: null }], 40)).toBe(-1);
+  expect(lyricIndexAt([], 40)).toBe(-1);
+});
+
+test("a shared song links to its album, an episode to its show, a single to its artist", () => {
+  const site = "https://www.scooobi.com";
+  expect(shareLink(site, { albumId: "abc", artistId: "b-zaga" })).toBe("https://www.scooobi.com/album/b-abc");
+  expect(shareLink(site, { albumId: null, artistId: "", showId: "s1" })).toBe("https://www.scooobi.com/podcasts/s1");
+  expect(shareLink(site, { albumId: null, artistId: "b-zaga" })).toBe("https://www.scooobi.com/artist/b-zaga");
+  expect(shareLink(site, { albumId: null, artistId: "" })).toBe(site);
+});
+
+test("a lyrics card shows four lines from the one being sung", () => {
+  const lines = [0, 2, 4, 6, 8, 10].map((t) => ({ t }));
+  expect(shareLyricLines(lines, 0).map((l) => l.t)).toEqual([0, 2, 4, 6]);
+  expect(shareLyricLines(lines, 5).map((l) => l.t)).toEqual([4, 6, 8, 10]);
+  expect(shareLyricLines(lines, 99).map((l) => l.t)).toEqual([4, 6, 8, 10]);
+  expect(shareLyricLines([{ t: null }, { t: null }], 30).length).toBe(2);
+});
+
+test("credits list each person once with all their roles, the main artist first", () => {
+  expect(mergeCredits("Zaga Magic", [{ name: "Kato", role: "Producer" }, { name: "kato", role: "Writer" }, { name: "Zaga Magic", role: "Writer" }])).toEqual([
+    { name: "Zaga Magic", roles: ["Main artist", "Writer"] },
+    { name: "Kato", roles: ["Producer", "Writer"] },
+  ]);
+  expect(mergeCredits("Zaga Magic", [])).toEqual([{ name: "Zaga Magic", roles: ["Main artist"] }]);
+});
+
+test("the sleep timer shows the minutes left, or that it waits for the end of the song", () => {
+  expect(sleepLabel({ sleepAt: null, sleepAfterTrack: false }, 0)).toBe(null);
+  expect(sleepLabel({ sleepAt: null, sleepAfterTrack: true }, 0)).toBe("End of song");
+  expect(sleepLabel({ sleepAt: 15 * 60000, sleepAfterTrack: false }, 0)).toBe("15 min left");
+  expect(sleepLabel({ sleepAt: 15 * 60000, sleepAfterTrack: false }, 60001)).toBe("14 min left");
+  expect(sleepLabel({ sleepAt: 20000, sleepAfterTrack: false }, 0)).toBe("1 min left");
+});
+
+test("the queue plays before the rest of the list, and a queued song is not listed twice", () => {
+  const base = { current: "b", queue: ["x", "d"], sequence: ["a", "b", "c", "d"], sequenceIndex: 1 };
+  expect(upcoming({ ...base, shuffle: false })).toEqual({ queued: ["x", "d"], rest: ["c"] });
+  expect(upcoming({ ...base, shuffle: true })).toEqual({ queued: ["x", "d"], rest: ["a", "c"] });
+  expect(upcoming({ ...base, sequence: [], sequenceIndex: -1, shuffle: false })).toEqual({ queued: ["x", "d"], rest: [] });
+});
+
+test("after a queued song the list carries on from where it was", () => {
+  const first = pickNext({ current: "b", queue: ["x"], sequence: ["a", "b", "c"], sequenceIndex: 1, pool: [], shuffle: false });
+  expect(first).toEqual({ id: "x", queue: [], sequenceIndex: 1 });
+  expect(pickNext({ current: "x", queue: [], sequence: ["a", "b", "c"], sequenceIndex: first.sequenceIndex, pool: [], shuffle: false }).id).toBe("c");
 });

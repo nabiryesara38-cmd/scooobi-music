@@ -40,6 +40,13 @@ export function TrackMenu() {
     },
     { icon: "text.line.first.and.arrowtriangle.forward", label: "Play next", run: () => { player.playNext(track.id); toast.show({ message: "Playing next" }); close(); } },
     { icon: "text.badge.plus", label: "Add to queue", run: () => { player.addToQueue(track.id); toast.show({ message: "Added to queue" }); close(); } },
+    { icon: "square.and.arrow.up", label: "Share", run: () => player.set({ menuTrack: null, shareTrack: track.id, shareMode: "song" }) },
+    ...(track.id === player.current
+      ? [
+          { icon: "list.bullet.indent" as SFSymbol, label: "Go to queue", run: () => { close(); router.push("/queue"); } },
+          { icon: "moon.zzz" as SFSymbol, label: "Sleep timer", run: () => player.set({ menuTrack: null, sleepOpen: true }) },
+        ]
+      : []),
     ...(track.artistId ? [{ icon: "person" as SFSymbol, label: "Go to artist", run: () => go(`/artist/${track.artistId}`) }] : []),
     ...(track.showId ? [{ icon: "mic" as SFSymbol, label: "Go to show", run: () => go(`/podcast/${track.showId}`) }] : []),
     ...(track.albumId ? [{ icon: "opticaldisc" as SFSymbol, label: "Go to album", run: () => go(`/list/album/b-${track.albumId}`) }] : []),

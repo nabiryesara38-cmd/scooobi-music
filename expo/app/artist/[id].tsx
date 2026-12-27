@@ -19,9 +19,9 @@ import { Verified } from "@/components/scooobi/Verified";
 import { useToast } from "@/components/ui/Toast";
 import { impact, tick } from "@/lib/haptics";
 import { readable } from "@/lib/layout";
-import { ApiError, followArtist } from "@/lib/scooobi/api";
 import { SITE_URL } from "@/lib/scooobi/brand";
 import { useCatalog } from "@/lib/scooobi/catalog";
+import { toggleFollowArtist } from "@/lib/scooobi/follow";
 import { compactNumber, formatTime } from "@/lib/scooobi/format";
 import { useScreenPadding } from "@/lib/scooobi/insets";
 import { usePlayer } from "@/lib/scooobi/player";
@@ -88,20 +88,7 @@ export default function ArtistScreen() {
   const photo = artist.banner ?? artist.image;
 
   const toggleFollow = () => {
-    if (!user) {
-      router.push("/login");
-      return;
-    }
-    tick();
-    const next = !artist.isFollowing;
-    // Shown at once; put back if the backend refuses.
-    useCatalog.getState().setFollowing(artist.creatorId, next);
-    followArtist(artist.creatorId, next)
-      .then((result) => useCatalog.getState().setFollowing(artist.creatorId, result.following, result.followers))
-      .catch((error: unknown) => {
-        useCatalog.getState().setFollowing(artist.creatorId, !next);
-        toast.show({ message: error instanceof ApiError ? error.message : "Could not update. Try again." });
-      });
+    if (toggleFollowArtist(artist, (message) => toast.show({ message }))) tick();
   };
   const start = () => {
     impact();

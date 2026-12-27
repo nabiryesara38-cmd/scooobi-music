@@ -25,6 +25,9 @@ const extra: Partial<Record<string, AndroidSymbol>> = {
   "text.quote": "lyrics",
   "music.note.list": "queue_music",
   "moon.zzz": "bedtime",
+  "list.bullet.indent": "queue_music",
+  "message.fill": "chat",
+  photo: "image",
   "checkmark.circle.fill": "check_circle",
 };
 
