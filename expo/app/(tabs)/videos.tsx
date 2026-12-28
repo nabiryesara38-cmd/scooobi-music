@@ -3,7 +3,6 @@ import { FlatList, View } from "react-native";
 
 import { Cover } from "@/components/scooobi/Cover";
 import { Empty } from "@/components/scooobi/Empty";
-import { Icon } from "@/components/scooobi/Icon";
 import { PressScale } from "@/components/scooobi/PressScale";
 import { T } from "@/components/scooobi/T";
 import { readable } from "@/lib/layout";
@@ -50,15 +49,9 @@ export default function VideosScreen() {
                 <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} className="justify-center">
                   <Cover src={item.cover} color={item.color} size="100%" radius={0} />
                 </View>
-                <View className="h-[56px] w-[56px] items-center justify-center rounded-full bg-background/70">
-                  <Icon name="play.fill" size={28} />
-                </View>
-                <View className="absolute bottom-[8px] right-[8px] rounded-[4px] bg-background/80 px-[6px] py-[2px]">
-                  <T weight="bold" className="text-[12px]">{formatTime(item.duration)}</T>
-                </View>
               </View>
               <T weight="bold" numberOfLines={1} className="mt-stack text-[16px]">{item.title}</T>
-              <T numberOfLines={1} className="text-[13px] text-muted-foreground">{item.artist} · Music video</T>
+              <T numberOfLines={1} className="text-[13px] text-muted-foreground">{item.artist} · {formatTime(item.duration)}</T>
             </View>
           </PressScale>
         </View>

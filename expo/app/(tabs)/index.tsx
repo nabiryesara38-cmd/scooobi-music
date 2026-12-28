@@ -218,11 +218,7 @@ export default function HomeScreen() {
               <T weight="black" className="mb-item text-[22px] leading-[28px]">Picked for you</T>
               <PressScale onPress={() => router.push(`/list/mix/${picked.id}`)} accessibilityRole="button" accessibilityLabel={`${picked.name}. ${picked.description}`}>
                 <View className="flex-row overflow-hidden rounded-card bg-card">
-                  <View>
-                    <Cover src={picked.image} color={picked.color} size={136} radius={0} />
-                    <LinearGradient colors={["transparent", "rgba(0,0,0,0.75)"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 64 }} />
-                    <T weight="black" numberOfLines={1} className="absolute bottom-[8px] left-[10px] right-[10px] text-[17px]" style={{ color: picked.color }}>{picked.name}</T>
-                  </View>
+                  <Cover src={picked.image} color={picked.color} size={136} radius={0} />
                   <View className="flex-1 py-item pl-inset pr-item">
                     <T className="text-[13px] text-muted-foreground">Mix · {picked.tracks.length} songs</T>
                     <T weight="bold" numberOfLines={1} className="mt-[2px] text-[17px]">{picked.name}</T>
